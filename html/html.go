@@ -131,7 +131,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, _ map[string]st
 				}
 			}
 		case html.SVGToken:
-			if err := m.MinifyMimetype(svgMimeBytes, w, buffer.NewReader(t.Data), inlineParams); err != nil {
+			if err := m.MinifyMimetype(svgMimeBytes, w, buffer.NewReader(sliceCapN1(z, t.Offset, t.Data)), inlineParams); err != nil {
 				if err != minify.ErrNotExist {
 					return minify.UpdateErrorPosition(err, z, t.Offset)
 				}
@@ -139,7 +139,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, _ map[string]st
 			}
 			omitSpace = false
 		case html.MathToken:
-			if err := m.MinifyMimetype(mathMimeBytes, w, buffer.NewReader(t.Data), nil); err != nil {
+			if err := m.MinifyMimetype(mathMimeBytes, w, buffer.NewReader(sliceCapN1(z, t.Offset, t.Data)), nil); err != nil {
 				if err != minify.ErrNotExist {
 					return minify.UpdateErrorPosition(err, z, t.Offset)
 				}
@@ -147,7 +147,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, _ map[string]st
 			}
 			omitSpace = false
 		case html.XMLToken:
-			if err := m.MinifyMimetype(xmlMimeBytes, w, buffer.NewReader(t.Data), nil); err != nil {
+			if err := m.MinifyMimetype(xmlMimeBytes, w, buffer.NewReader(sliceCapN1(z, t.Offset, t.Data)), nil); err != nil {
 				if err != minify.ErrNotExist {
 					return minify.UpdateErrorPosition(err, z, t.Offset)
 				}
@@ -175,7 +175,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, _ map[string]st
 						params = map[string]string{}
 					}
 					params["escape-html"] = "1"
-					if err := m.MinifyMimetype(mimetype, w, buffer.NewReader(t.Data), params); err != nil {
+					if err := m.MinifyMimetype(mimetype, w, buffer.NewReader(sliceCapN1(z, t.Offset, t.Data)), params); err != nil {
 						if err != minify.ErrNotExist {
 							return minify.UpdateErrorPosition(err, z, t.Offset)
 						}
@@ -566,4 +566,23 @@ func startsWithHeadElement(tb *TokenBuffer) bool {
 		}
 		return next.Hash == Meta || next.Hash == Noscript || next.Hash == Link || next.Hash == Script || next.Hash == Style || next.Hash == Template
 	}
+}
+
+// sliceCapN1 returns data re-sliced against the parent parse.Input with one
+// spare byte of capacity (cap = len+1) when possible. Without this,
+// parse.Input.Shift is forced to reallocate the whole range to add its
+// temporary NULL terminator.
+func sliceCapN1(z *parse.Input, offset int, data []byte) []byte {
+	if len(data) == 0 {
+		return data
+	}
+	full := z.Bytes()
+	end := offset + len(data)
+	if offset < 0 || end >= len(full) {
+		return data
+	}
+	if &full[offset] != &data[0] {
+		return data
+	}
+	return full[offset : end : end+1]
 }
