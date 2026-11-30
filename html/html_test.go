@@ -16,6 +16,8 @@ import (
 	"github.com/tdewolff/minify/v2/json"
 	"github.com/tdewolff/minify/v2/svg"
 	"github.com/tdewolff/minify/v2/xml"
+	"github.com/tdewolff/parse/v2"
+	"github.com/tdewolff/parse/v2/buffer"
 	"github.com/tdewolff/test"
 )
 
@@ -569,6 +571,55 @@ func TestMinifyErrorPropagation(t *testing.T) {
 			test.String(t, errMessage, tt.err)
 		})
 	}
+}
+
+func TestSliceCapN1(t *testing.T) {
+	buf := make([]byte, 10, 20)
+	copy(buf, "abcdefghij")
+	z := parse.NewInputBytes(buf)
+	defer z.Restore()
+
+	full := z.Bytes()
+	data := full[2:5:5]
+	got := sliceCapN1(z, 2, data)
+	test.String(t, string(got), "cde")
+	test.T(t, cap(got), len(data)+1)
+	test.That(t, &got[0] == &full[2])
+
+	// Token at end of document (no trailing byte): returned unchanged.
+	atEnd := full[7:10:10]
+	gotEnd := sliceCapN1(z, 7, atEnd)
+	test.T(t, cap(gotEnd), len(atEnd))
+
+	// Empty, out-of-range, overflow, and foreign backing slice fall back unchanged.
+	test.T(t, len(sliceCapN1(z, 0, nil)), 0)
+	test.T(t, cap(sliceCapN1(z, 100, data)), cap(data))
+	test.T(t, cap(sliceCapN1(z, -1, data)), cap(data))
+	test.T(t, cap(sliceCapN1(z, 8, data)), cap(data))
+	other := []byte("cde")
+	test.That(t, &sliceCapN1(z, 2, other)[0] == &other[0])
+
+	// Nested <script> receives cap == len+1 aliasing the parent input and preserves following tags.
+	src := make([]byte, 0, 64)
+	src = append(src, `<script>var x=1;</script><p>ok</p>`...)
+	var gotCap, gotLen int
+	var aliased bool
+	m := minify.New()
+	m.AddFunc("text/html", Minify)
+	m.AddFunc("application/javascript", func(_ *minify.M, w io.Writer, r io.Reader, _ map[string]string) error {
+		b := r.(*buffer.Reader).Bytes()
+		gotLen, gotCap = len(b), cap(b)
+		aliased = len(b) > 0 && &b[0] == &src[len("<script>")]
+		z := parse.NewInputBytes(b)
+		defer z.Restore()
+		_, err := w.Write(z.Bytes())
+		return err
+	})
+	var out bytes.Buffer
+	test.Error(t, m.Minify("text/html", &out, buffer.NewReader(src)))
+	test.T(t, gotCap, gotLen+1)
+	test.That(t, aliased)
+	test.String(t, out.String(), `<script>var x=1;</script><p>ok`)
 }
 
 ////////////////////////////////////////////////////////////////
