@@ -247,6 +247,45 @@ func (c *cssMinifier) minifyGrammar() error {
 			gt, _, data = c.p.Next()
 			if gt == css.EndAtRuleGrammar {
 				gt, _, data = c.p.Next()
+			} else if isRuleListAtRule(rule) && gt == css.TokenGrammar {
+				// The parser only treats a fixed set of at-rules (e.g. @media)
+				// as containing a rule list; @container and @scope bodies arrive
+				// as raw tokens (#968, #1103). Collect the body and minify it
+				// recursively as a stylesheet so nested rulesets are minified.
+				var body []byte
+				for gt != css.EndAtRuleGrammar && gt != css.ErrorGrammar {
+					body = append(body, data...)
+					gt, _, data = c.p.Next()
+				}
+				w := &bytes.Buffer{}
+				minifier := *c.o
+				minifier.Inline = false
+				if err := minifier.Minify(c.m, w, bytes.NewReader(body), nil); err == nil && 0 < w.Len() {
+					c.w.Write(rule)
+					for _, val := range values {
+						c.w.Write(val.Data)
+					}
+					c.w.Write(leftBracketBytes)
+					c.w.Write(w.Bytes())
+					c.w.Write(rightBracketBytes)
+				} else if err != nil {
+					// fall back to the unminified body on error
+					c.w.Write(rule)
+					for _, val := range values {
+						c.w.Write(val.Data)
+					}
+					c.w.Write(leftBracketBytes)
+					c.w.Write(body)
+					if gt == css.EndAtRuleGrammar {
+						c.w.Write(rightBracketBytes)
+					}
+				}
+				// an empty (or whitespace-only) body omits the at-rule entirely,
+				// matching the empty @media handling above
+				semicolonQueued = false
+				if gt == css.EndAtRuleGrammar {
+					gt, _, data = c.p.Next()
+				}
 			} else {
 				c.w.Write(rule)
 				for _, val := range values {
@@ -291,6 +330,22 @@ func (c *cssMinifier) minifyGrammar() error {
 		}
 	}
 	return nil
+}
+
+// isRuleListAtRule reports whether the at-rule named by rule (e.g. "@container")
+// contains a rule list but is not recognised as such by the parser, which
+// only handles @document, @keyframes, @layer, @media and @supports that way.
+func isRuleListAtRule(rule []byte) bool {
+	name := rule
+	if 0 < len(name) && name[0] == '@' {
+		name = name[1:]
+	}
+	if 1 < len(name) && name[0] == '-' {
+		if i := bytes.IndexByte(name[1:], '-'); i != -1 {
+			name = name[i+2:] // skip vendor-specific prefix
+		}
+	}
+	return bytes.EqualFold(name, []byte("container")) || bytes.EqualFold(name, []byte("scope"))
 }
 
 // minifyCustomPropertyValue collapses each run of whitespace in a custom

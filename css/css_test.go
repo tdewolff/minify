@@ -86,7 +86,9 @@ func TestCSS(t *testing.T) {
 		{"--custom:calc(var(--a) + var(--b))", "--custom:calc(var(--a) + var(--b))"}, // #784
 		{"a{& :is(b) {c:d;} }", "a{& :is(b){c:d}}"},                                  // #908
 		{"a{&:is(b) :is(c) {d:e;} }", "a{&:is(b) :is(c){d:e}}"},                      // #908
-		//{"@scope (body) { :scope { color: red; } }", "@scope(body){:scope{color:red}}"}, // #968
+		{":is(.main #view > table.data-table th) {@container stuck scroll-state(stuck: top) {&::after {opacity: 1;}}}", ":is(.main #view>table.data-table th){@container stuck scroll-state(stuck:top){&::after{opacity:1}}}"}, // #1103
+		{"@container (min-width: 100px) { a { color: red; } }", "@container(min-width:100px){a{color:red}}"},                                                                                                                   // #1103
+		{"@scope (body) { :scope { color: red; } }", "@scope(body){:scope{color:red}}"},                                                                                                                                        // #968
 	}
 
 	m := minify.New()
