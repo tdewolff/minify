@@ -29,7 +29,6 @@ var (
 	httpBytes       = []byte("http")
 	radioBytes      = []byte("radio")
 	onBytes         = []byte("on")
-	textBytes       = []byte("text")
 	noneBytes       = []byte("none")
 	submitBytes     = []byte("submit")
 	allBytes        = []byte("all")
@@ -447,7 +446,6 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, _ map[string]st
 						if !o.KeepDefaultAttrVals && (attr.Hash == Type && (t.Hash == Script && jsMimetypes[string(parse.ToLower(parse.Copy(val)))] ||
 							t.Hash == Style && parse.EqualFold(val, cssMimeBytes) ||
 							t.Hash == Link && parse.EqualFold(val, cssMimeBytes) ||
-							t.Hash == Input && parse.EqualFold(val, textBytes) ||
 							t.Hash == Button && parse.EqualFold(val, submitBytes)) ||
 							attr.Hash == Method && parse.EqualFold(val, getBytes) ||
 							attr.Hash == Enctype && parse.EqualFold(val, formMimeBytes) ||

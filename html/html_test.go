@@ -72,7 +72,7 @@ func TestHTML(t *testing.T) {
 		{`<br/>`, `<br>`},
 		{`<input type="radio" value="">`, `<input type=radio value>`},
 		{`<input type="radio" value="on">`, `<input type=radio>`},
-		{`<input type="text" value="">`, `<input>`},
+		{`<input type="text" value="">`, `<input type=text>`}, // #1073
 		{`<a rel="noopener">`, `<a rel=noopener>`},
 		{`<a rel=" noopener  external ">`, `<a rel="noopener external">`},
 		{`<input accept="image/png, image/jpeg">`, `<input accept=image/png,image/jpeg>`},
@@ -130,7 +130,7 @@ func TestHTML(t *testing.T) {
 		{"<p title\n\n\t  =\n     \"bar\">foo</p>", `<p title=bar>foo`},
 		{`<p class=" foo      ">foo bar baz</p>`, `<p class=foo>foo bar baz`},
 		{`<input maxlength="     5 ">`, `<input maxlength=5>`},
-		{`<input type="text">`, `<input>`},
+		{`<input type="text">`, `<input type=text>`}, // #1073
 		{`<form method="get">`, `<form>`},
 		{`<script></script>`, ``},
 		{`<p onclick=" JavaScript: x">x</p>`, `<p onclick=" x">x`},
