@@ -70,6 +70,20 @@ describe('minify', () => {
         expect(output).toBe(expected);
     });
 
+    it('preserves embedded NULs and the JavaScript after them', async () => {
+        const input = 'console.log("𨮓\0here"); foo()';
+        expect(await minify('application/javascript', input)).toBe('console.log("𨮓\0here"),foo()');
+    });
+
+    it('keeps code after a NUL in a line comment', async () => {
+        const input = 'log(1); // \0\nlog(2);';
+        expect(await minify({ type: 'application/javascript', data: input })).toBe('log(1),log(2)');
+    });
+
+    it('returns an empty string when all input is removed', async () => {
+        expect(await minify('text/css', '/* comment */')).toBe('');
+    });
+
     it('handles concurrent minify calls', async () => {
         const jobs = [
             {
