@@ -1084,20 +1084,30 @@ func TestJSEscapeHTML(t *testing.T) {
 		{`a < !--b`, `a<! --b`},
 		{`/[</script\>]/`, `/[<\/script>]/`},
 		{`/<!-\-/`, `/<\!--/`},
+		{`var x=a < /scr\ipt>/`, `var x=a< /script>/`},
+		{`var x=a < /ScR\iPt /`, `var x=a< /ScRiPt /`},
+		{`var x=a < /scr\ipt\//`, `var x=a< /script\//`},
+		{`var x=a < (/scr\ipt>/)`, `var x=a< /script>/`},
+		{`var r=/[<\/script<\/script>]/`, `var r=/[<\/script<\/script>]/`},
+		{`var r=/[<\/sCrIpT<\/ScRiPt>]/`, `var r=/[<\/sCrIpT<\/ScRiPt>]/`},
+		{`var r=/[<\/script<\!--]/`, `var r=/[<\/script<\!--]/`},
+		{`var r=/[<\/script<\/script ]/`, `var r=/[<\/script<\/script ]/`},
+		{`var r=/[<\/script<\/script\/]/`, `var r=/[<\/script<\/script/]/`},
 	}
 
 	m := minify.New()
+	params := map[string]string{"escape-html": "1"}
 	for _, tt := range tests {
 		t.Run(fmt.Sprintf("%v", tt.js), func(t *testing.T) {
 			r := bytes.NewBufferString(tt.js)
 			w := &bytes.Buffer{}
 			o := Minifier{KeepVarNames: true, useAlphabetVarNames: true}
-			params := map[string]string{"escape-html": "1"}
 			err := o.Minify(m, w, r, params)
 			test.Minify(t, tt.js, err, w.String(), tt.expected)
 		})
 	}
 }
+
 func TestReaderError(t *testing.T) {
 	r := test.NewErrorReader(0)
 	w := &bytes.Buffer{}

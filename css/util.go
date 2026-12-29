@@ -1,13 +1,14 @@
 package css
 
 import (
+	"bytes"
 	"encoding/hex"
 
 	"github.com/tdewolff/parse/v2"
 	"github.com/tdewolff/parse/v2/css"
 )
 
-func removeMarkupNewlines(data []byte) []byte {
+func removeMarkupNewlines(data []byte, escapeHTML bool) []byte {
 	// remove any \\\r\n \\\r \\\n
 	for i := 1; i < len(data)-2; i++ {
 		if data[i] == '\\' && (data[i+1] == '\n' || data[i+1] == '\r') {
@@ -29,6 +30,17 @@ func removeMarkupNewlines(data []byte) []byte {
 			}
 			data = data[:i]
 			break
+		}
+	}
+	if escapeHTML {
+		lt := bytes.IndexByte(data, '<')
+		for lt != -1 {
+			if parse.EqualFold(data[lt+1:lt+1+len(styleCloseBytes)], styleCloseBytes) {
+				data = append(data[:lt+2], data[lt+1:]...)
+				data[lt+1] = '\\'
+				lt++
+			}
+			lt = bytes.IndexByte(data[lt+1:], '<')
 		}
 	}
 	return data

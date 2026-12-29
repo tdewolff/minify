@@ -931,10 +931,11 @@ func (m *jsMinifier) minifyExpr(i js.IExpr, prec js.OpPrec) {
 			m.write(minifyString(expr.Data, m.o.minVersion(2015), m.escapeHTML))
 		} else if expr.TokenType == js.RegExpToken {
 			// </script/ => < /script/
-			if m.escapeHTML && 0 < len(m.prev) && m.prev[len(m.prev)-1] == '<' && len(regExpScriptBytes) <= len(expr.Data) && parse.EqualFold(expr.Data[:len(regExpScriptBytes)], regExpScriptBytes) {
+			regex := minifyRegExp(expr.Data, m.escapeHTML)
+			if m.escapeHTML && 0 < len(m.prev) && m.prev[len(m.prev)-1] == '<' && len(regExpScriptBytes) <= len(regex) && parse.EqualFold(regex[:len(regExpScriptBytes)], regExpScriptBytes) {
 				m.write(spaceBytes)
 			}
-			m.write(minifyRegExp(expr.Data, m.escapeHTML))
+			m.write(regex)
 		} else {
 			m.write(expr.Data)
 		}

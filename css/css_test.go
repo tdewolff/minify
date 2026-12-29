@@ -503,6 +503,31 @@ func TestCSS2(t *testing.T) {
 	}
 }
 
+func TestCSSEscapeHTML(t *testing.T) {
+	tests := []struct {
+		js       string
+		expected string
+	}{
+		{"a{content:\"</sty\\\nle>\"}", `a{content:"<\/style>"}`},
+		{"a{background:url(\"</sty\\\nle>\")}", `a{background:url(<\/style>)}`},
+		{"a{content:\"</ST\\\nYLE>\"}", `a{content:"<\/STYLE>"}`},
+		{`a{foo:< / style>}`, `a{foo:</ style>}`},
+		{`a{foo:< /* */ / /* */ style>}`, `a{foo:</ style>}`},
+		{`a{foo:< / style}`, `a{foo:</ style}`},
+	}
+
+	m := minify.New()
+	params := map[string]string{"escape-html": "1"}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%v", tt.js), func(t *testing.T) {
+			r := bytes.NewBufferString(tt.js)
+			w := &bytes.Buffer{}
+			err := Minify(m, w, r, params)
+			test.Minify(t, tt.js, err, w.String(), tt.expected)
+		})
+	}
+}
+
 func TestReaderErrors(t *testing.T) {
 	r := test.NewErrorReader(0)
 	w := &bytes.Buffer{}

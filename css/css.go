@@ -48,6 +48,8 @@ var (
 	repeatYBytes      = []byte("repeat-y")
 	importantBytes    = []byte("!important")
 	dataSchemeBytes   = []byte("data:")
+	styleBytes        = []byte("style")
+	styleCloseBytes   = []byte("/style")
 )
 
 type cssMinifier struct {
@@ -58,6 +60,7 @@ type cssMinifier struct {
 
 	tokenBuffer []Token
 	tokensLevel int
+	escapeHTML  bool
 }
 
 ////////////////////////////////////////////////////////////////
@@ -164,6 +167,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 		p: css.NewParser(z, o.Inline),
 		o: o,
 	}
+	c.escapeHTML = params != nil && params["escape-html"] == "1"
 	if err := c.minifyGrammar(); err != nil {
 		return err
 	} else if _, err := w.Write(nil); err != nil {
@@ -520,7 +524,10 @@ func (c *cssMinifier) minifyDeclaration(property []byte, components []css.Token)
 			}
 		}
 
-		for _, component := range components {
+		for i, component := range components {
+			if c.escapeHTML && 1 < i && component.TokenType == css.IdentToken && components[0].TokenType == css.DelimToken && components[0].Data[0] == '<' && components[1].TokenType == css.DelimToken && components[1].Data[0] == '/' && len(styleBytes) <= len(component.Data) && parse.EqualFold(component.Data[:len(styleBytes)], styleBytes) {
+				c.w.Write(spaceBytes) // </style => </ style
+			}
 			c.w.Write(component.Data)
 		}
 		if important {
@@ -552,9 +559,11 @@ func (c *cssMinifier) writeFunction(args []Token) {
 
 func (c *cssMinifier) writeDeclaration(values []Token, important bool) {
 	prevSep := true
-	for _, value := range values {
+	for i, value := range values {
 		if !prevSep && value.TokenType != css.CommaToken && (value.TokenType != css.DelimToken || value.Data[0] != '/') {
-			c.w.Write(spaceBytes)
+			c.w.Write(spaceBytes) // keep space between non-delimiters (numbers, identifiers)
+		} else if c.escapeHTML && 1 < i && value.TokenType == css.IdentToken && values[0].TokenType == css.DelimToken && values[0].Data[0] == '<' && values[1].TokenType == css.DelimToken && values[1].Data[0] == '/' && len(styleBytes) <= len(value.Data) && parse.EqualFold(value.Data[:len(styleBytes)], styleBytes) {
+			c.w.Write(spaceBytes) // </style => </ style
 		}
 
 		c.w.Write(value.Data)
@@ -612,14 +621,14 @@ func (c *cssMinifier) minifyTokens(prop Hash, fun Hash, values []Token) []Token 
 				values[i].Data = values[i].Data[:1]
 			}
 		case css.StringToken:
-			values[i].Data = removeMarkupNewlines(values[i].Data)
+			values[i].Data = removeMarkupNewlines(values[i].Data, c.escapeHTML)
 		case css.URLToken:
 			if 10 < len(values[i].Data) {
 				uri := parse.TrimWhitespace(values[i].Data[4 : len(values[i].Data)-1])
 				delim := byte('"')
 				if 1 < len(uri) && (uri[0] == '\'' || uri[0] == '"') {
 					delim = uri[0]
-					uri = removeMarkupNewlines(uri)
+					uri = removeMarkupNewlines(uri, c.escapeHTML)
 					uri = uri[1 : len(uri)-1]
 				}
 				if 4 < len(uri) && parse.EqualFold(uri[:5], dataSchemeBytes) {
