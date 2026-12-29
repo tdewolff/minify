@@ -572,7 +572,7 @@ func moveDestructuringFront(decl *js.VarDecl) bool {
 	var refs []*js.Var
 	var bindings []*js.Var
 	for i, item := range decl.List {
-		if _, ok := item.Binding.(*js.Var); !ok {
+		if _, ok := item.Binding.(*js.Var); !ok { //&& (item.Default == nil || !hasSideEffects(item.Default)) {
 			// is array or object assignment
 			if i == 0 {
 				return true
