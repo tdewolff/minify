@@ -225,6 +225,11 @@ func TestHTMLNested(t *testing.T) {
 		{`<script>var a="<\/script >"</script>`, `<script>var a="<\/script >"</script>`},
 		{`<script type=text/html><tag attr="&lt;/script>">&lt;/script></script>`, `<script type=text/html><tag attr="&lt;/script>">&lt;/script></script>`},
 		{`<noscript><img src=/photo.jpg alt="&lt;/noscript&gt;&lt;script&gt;document.title=&#39;XSS&#39;&lt;/script&gt;"></noscript>`, `<noscript><img src=/photo.jpg alt="&lt;/noscript><script>document.title='XSS'</script>"></noscript>`},
+		{`<script type=text/html><tag attr="&lt;x &lt;/script>"></tag></script>`, `<script type=text/html><tag attr="<x &lt;/script>"></tag></script>`},
+		{`<script type=text/html><tag attr="&lt;/script> &lt;/iframe>"></tag></script>`, `<script type=text/html><tag attr="&lt;/script> &lt;/iframe>"></tag></script>`},
+		{`<script type=text/html><tag attr="a&lt;"></tag></script>`, `<script type=text/html><tag attr="a<"></tag></script>`},
+		{`<noscript><tag attr="&lt;x &lt;/noscript>"></tag></noscript>`, `<noscript><tag attr="<x &lt;/noscript>"></tag></noscript>`},
+		{`<noscript><tag attr="a&lt;"></tag></noscript>`, `<noscript><tag attr="a<"></tag></noscript>`},
 	}
 
 	m := minify.New()

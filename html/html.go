@@ -68,6 +68,36 @@ type Minifier struct {
 }
 
 // Minify minifies HTML data, it reads from r and writes to w.
+// escapeCloseTags escapes every '<' that starts one of the given close tags
+// (e.g. "/script") as &lt;, so an attribute value that was entity-escaped in
+// the source cannot terminate the enclosing raw-text element after entity
+// replacement. All '<' positions are checked, not just the first, and a
+// trailing '<' without room for a tag name is left alone.
+func escapeCloseTags(val []byte, names ...[]byte) []byte {
+	var out []byte
+	for i := 0; i < len(val); i++ {
+		if val[i] != '<' {
+			continue
+		}
+		for _, name := range names {
+			if i+1+len(name) <= len(val) && parse.EqualFold(val[i+1:i+1+len(name)], name) {
+				if out == nil {
+					out = make([]byte, 0, len(val)+3)
+				}
+				out = append(out, val[:i]...)
+				out = append(out, ltEscapedBytes...)
+				val = val[i+1:]
+				i = -1
+				break
+			}
+		}
+	}
+	if out == nil {
+		return val
+	}
+	return append(out, val...)
+}
+
 func Minify(m *minify.M, w io.Writer, r io.Reader, params map[string]string) error {
 	return (&Minifier{}).Minify(m, w, r, params)
 }
@@ -432,15 +462,9 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 						val = parse.ReplaceEntities(val, EntitiesMap, nil)
 					}
 					if escapeHTML {
-						if lt := bytes.IndexByte(val, '<'); lt != -1 && (parse.EqualFold(val[lt+1:lt+1+len(scriptBytes)], scriptBytes) || parse.EqualFold(val[lt+1:lt+1+len(iframeBytes)], iframeBytes)) {
-							val = append(val[:lt+4], val[lt+1:]...)
-							copy(val[lt:], ltEscapedBytes)
-						}
+						val = escapeCloseTags(val, scriptBytes, iframeBytes)
 					} else if inNoscript {
-						if lt := bytes.IndexByte(val, '<'); lt != -1 && parse.EqualFold(val[lt+1:lt+1+len(noscriptBytes)], noscriptBytes) {
-							val = append(val[:lt+4], val[lt+1:]...)
-							copy(val[lt:], ltEscapedBytes)
-						}
+						val = escapeCloseTags(val, noscriptBytes)
 					}
 					if t.Traits != 0 {
 						if len(val) == 0 && (attr.Hash == Class ||
