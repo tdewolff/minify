@@ -40,6 +40,7 @@ var (
 	oneBytes        = []byte("one")
 	scriptBytes     = []byte("/script")
 	iframeBytes     = []byte("/iframe")
+	noscriptBytes   = []byte("/noscript")
 	ltEscapedBytes  = []byte("&lt;")
 	inlineParams    = map[string]string{"inline": "1"}
 )
@@ -83,7 +84,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 	}
 
 	omitSpace := true // if true the next leading space is omitted
-	inPre, inTemplate := false, false
+	inPre, inTemplate, inNoscript := false, false, false
 	escapeHTML := params != nil && params["escape-html"] == "1"
 
 	attrMinifyBuffer := buffer.NewWriter(make([]byte, 0, 64))
@@ -272,6 +273,8 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 				inPre = t.TokenType == html.StartTagToken
 			} else if t.Hash == Template {
 				inTemplate = t.TokenType == html.StartTagToken
+			} else if t.Hash == Noscript {
+				inNoscript = t.TokenType == html.StartTagToken
 			}
 
 			// remove superfluous tags, except for html, head and body tags when KeepDocumentTags is set
@@ -430,6 +433,11 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 					}
 					if escapeHTML {
 						if lt := bytes.IndexByte(val, '<'); lt != -1 && (parse.EqualFold(val[lt+1:lt+1+len(scriptBytes)], scriptBytes) || parse.EqualFold(val[lt+1:lt+1+len(iframeBytes)], iframeBytes)) {
+							val = append(val[:lt+4], val[lt+1:]...)
+							copy(val[lt:], ltEscapedBytes)
+						}
+					} else if inNoscript {
+						if lt := bytes.IndexByte(val, '<'); lt != -1 && parse.EqualFold(val[lt+1:lt+1+len(noscriptBytes)], noscriptBytes) {
 							val = append(val[:lt+4], val[lt+1:]...)
 							copy(val[lt:], ltEscapedBytes)
 						}
