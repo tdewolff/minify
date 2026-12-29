@@ -38,6 +38,9 @@ var (
 	getBytes        = []byte("get")
 	autoBytes       = []byte("auto")
 	oneBytes        = []byte("one")
+	scriptBytes     = []byte("/script")
+	iframeBytes     = []byte("/iframe")
+	ltEscapedBytes  = []byte("&lt;")
 	inlineParams    = map[string]string{"inline": "1"}
 )
 
@@ -69,7 +72,7 @@ func Minify(m *minify.M, w io.Writer, r io.Reader, params map[string]string) err
 }
 
 // Minify minifies HTML data, it reads from r and writes to w.
-func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, _ map[string]string) error {
+func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[string]string) error {
 	var rawTagHash Hash
 	var rawTagMediatype []byte
 
@@ -81,6 +84,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, _ map[string]st
 
 	omitSpace := true // if true the next leading space is omitted
 	inPre, inTemplate := false, false
+	escapeHTML := params != nil && params["escape-html"] == "1"
 
 	attrMinifyBuffer := buffer.NewWriter(make([]byte, 0, 64))
 	attrByteBuffer := make([]byte, 0, 64)
@@ -423,6 +427,12 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, _ map[string]st
 						val = parse.TrimWhitespace(val)
 					} else {
 						val = parse.ReplaceEntities(val, EntitiesMap, nil)
+					}
+					if escapeHTML {
+						if lt := bytes.IndexByte(val, '<'); lt != -1 && (parse.EqualFold(val[lt+1:lt+1+len(scriptBytes)], scriptBytes) || parse.EqualFold(val[lt+1:lt+1+len(iframeBytes)], iframeBytes)) {
+							val = append(val[:lt+4], val[lt+1:]...)
+							copy(val[lt:], ltEscapedBytes)
+						}
 					}
 					if t.Traits != 0 {
 						if len(val) == 0 && (attr.Hash == Class ||

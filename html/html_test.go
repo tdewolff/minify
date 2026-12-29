@@ -203,7 +203,7 @@ func TestHTML(t *testing.T) {
 	}
 }
 
-func TestHTMLCSSJS(t *testing.T) {
+func TestHTMLNested(t *testing.T) {
 	htmlTests := []struct {
 		html     string
 		expected string
@@ -223,6 +223,7 @@ func TestHTMLCSSJS(t *testing.T) {
 		{`<script>var a="</scr"+"ipt>"</script>`, `<script>var a="<\/script>"</script>`},
 		{`<script>x< /SCRIPT>/</script>`, `<script>x< /SCRIPT>/</script>`},
 		{`<script>var a="<\/script >"</script>`, `<script>var a="<\/script >"</script>`},
+		{`<script type=text/html><tag attr="&lt;/script>">&lt;/script></script>`, `<script type=text/html><tag attr="&lt;/script>">&lt;/script></script>`},
 	}
 
 	m := minify.New()
