@@ -1092,7 +1092,7 @@ func (c *cssMinifier) minifyProperty(prop Hash, values []Token) []Token {
 
 			if end-start == 3 || end-start == 4 {
 				// remove zero offsets
-				for _, i := range []int{end - start - 1, start + 1} {
+				for _, i := range []int{end - 1, start + 1} {
 					if 2 < end-start && values[i].IsZero() {
 						values = append(values[:i], values[i+1:]...)
 						end--
@@ -1104,23 +1104,25 @@ func (c *cssMinifier) minifyProperty(prop Hash, values []Token) []Token {
 					j = start + 2
 				}
 
-				b := make([]byte, 0, 4)
 				offsets := make([]Token, 2)
 				for _, i := range []int{j, start} {
 					if i+1 < end && i+1 != j {
 						if values[i+1].TokenType == css.PercentageToken {
 							// change right or bottom with percentage offset to left or top respectively
 							if values[i].Ident == Right || values[i].Ident == Bottom {
-								n, _ := strconvParse.ParseInt(values[i+1].Data[:len(values[i+1].Data)-1])
-								b = strconv.AppendInt(b[:0], 100-n, 10)
-								b = append(b, '%')
-								values[i+1].Data = b
-								if values[i].Ident == Right {
-									values[i].Data = leftBytes
-									values[i].Ident = Left
-								} else {
-									values[i].Data = topBytes
-									values[i].Ident = Top
+								num := values[i+1].Data[:len(values[i+1].Data)-1]
+								if n, m := strconvParse.ParseInt(num); 0 < m && m == len(num) && 100-math.MaxInt64 <= n {
+									b := make([]byte, 0, 5)
+									b = strconv.AppendInt(b, 100-n, 10)
+									b = append(b, '%')
+									values[i+1].Data = b
+									if values[i].Ident == Right {
+										values[i].Data = leftBytes
+										values[i].Ident = Left
+									} else {
+										values[i].Data = topBytes
+										values[i].Ident = Top
+									}
 								}
 							}
 						}
