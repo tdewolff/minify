@@ -13,7 +13,8 @@ const MinifyCString = koffi.disposable('MinifyCString', koffi.types.str, freeCSt
 // Register the struct layouts once so the prototype string can reference them by name.
 const MinifyOptionsStruct = koffi.struct('MinifyOptions', {
   mediatype: koffi.types.str,
-  data: koffi.types.str,
+  data: 'void*',
+  dataLen: koffi.types.size_t,
   cssPrecision: koffi.types.int32_t,
   cssVersion: koffi.types.int32_t,
   htmlKeepComments: koffi.types.bool,
@@ -36,12 +37,14 @@ const MinifyOptionsStruct = koffi.struct('MinifyOptions', {
 
 const MinifyResultStruct = koffi.struct('MinifyResult', {
   error: MinifyCString,
-  data: MinifyCString
+  data: 'void*',
+  dataLen: koffi.types.size_t
 })
 
 type NativeMinifyOptions = {
   mediatype: string
-  data: string
+  data: Buffer
+  dataLen: number
   cssPrecision: number
   cssVersion: number
   htmlKeepComments: boolean
@@ -67,8 +70,14 @@ export type NativeMinifyResult = {
   data?: string | null
 }
 
+type NativeOutput = {
+  error?: string | null
+  data?: bigint | null
+  dataLen: number
+}
+
 // lib.func(name, returnType, argTypes[])
-const minifyFn: KoffiFunc<(options: NativeMinifyOptions, out: NativeMinifyResult) => void> = lib.func('Minify', koffi.types.void, [
+const minifyFn: KoffiFunc<(options: NativeMinifyOptions, out: NativeOutput) => void> = lib.func('MinifyBytes', koffi.types.void, [
   // Options are input-only; pass by pointer.
   koffi.pointer(MinifyOptionsStruct),
   // Result is an output struct filled by the native code.
@@ -79,9 +88,11 @@ const minifyFnAsync = promisify(minifyFn.async.bind(minifyFn));
 
 function normalizeOptions(opts: MinifyOptions): NativeMinifyOptions {
   const normalized = opts ?? {}
+  const data = Buffer.from(String(normalized.data ?? ''))
   return {
     mediatype: String(normalized.type ?? ''),
-    data: String(normalized.data ?? ''),
+    data,
+    dataLen: data.length,
     cssPrecision: toInt(normalized.cssPrecision),
     cssVersion: toInt(normalized.cssVersion),
     htmlKeepComments: Boolean(normalized.htmlKeepComments),
@@ -104,8 +115,13 @@ function normalizeOptions(opts: MinifyOptions): NativeMinifyOptions {
 }
 
 export async function minifyNativeAsync(options: MinifyOptions): Promise<NativeMinifyResult> {
-  const result: NativeMinifyResult = {}
+  const result: NativeOutput = { dataLen: 0 }
   await minifyFnAsync(normalizeOptions(options), result)
-  return result
+  if (result.data == null) return { error: result.error }
+  try {
+    return { data: koffi.decode.string(result.data, result.dataLen) }
+  } finally {
+    freeCString(result.data)
+  }
 }
 

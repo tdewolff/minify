@@ -7,7 +7,8 @@ package main
 
 typedef struct {
 	const char *mediatype;
-	const char *data;
+	void *data;
+	size_t dataLen;
 	int32_t cssPrecision;
 	int32_t cssVersion;
 	bool htmlKeepComments;
@@ -30,7 +31,8 @@ typedef struct {
 
 typedef struct {
 	char *error;
-	char *data;
+	void *data;
+	size_t dataLen;
 } MinifyResult;
 */
 import "C"
@@ -53,7 +55,7 @@ import (
 
 type minifyOptions struct {
 	Type                        string
-	Data                        string
+	Data                        []byte
 	CSSPrecision                int
 	CSSVersion                  int
 	HTMLKeepComments            bool
@@ -85,9 +87,10 @@ func parseOptions(opts *C.MinifyOptions) (minifyOptions, error) {
 		return minifyOptions{}, errors.New("options are required")
 	}
 
+	// The binding owns the input buffer for the duration of this call.
 	return minifyOptions{
 		Type:                        strings.TrimSpace(C.GoString(opts.mediatype)),
-		Data:                        C.GoString(opts.data),
+		Data:                        unsafe.Slice((*byte)(opts.data), opts.dataLen),
 		CSSPrecision:                int(opts.cssPrecision),
 		CSSVersion:                  int(opts.cssVersion),
 		HTMLKeepComments:            bool(opts.htmlKeepComments),
@@ -199,7 +202,7 @@ func resolveType(t string) (string, error) {
 	return "", fmt.Errorf("invalid type %q", trimmed)
 }
 
-func setResult(out *C.MinifyResult, err error, data string) {
+func setResult(out *C.MinifyResult, err error, data []byte) {
 	if out == nil {
 		return
 	}
@@ -209,54 +212,56 @@ func setResult(out *C.MinifyResult, err error, data string) {
 		out.error = nil
 	}
 	if out.data != nil {
-		C.free(unsafe.Pointer(out.data))
+		C.free(out.data)
 		out.data = nil
 	}
+	out.dataLen = 0
 
 	if err != nil {
 		out.error = C.CString(err.Error())
 		return
 	}
 
-	out.data = C.CString(data)
+	out.data = C.CBytes(data)
+	out.dataLen = C.size_t(len(data))
 }
 
-//export Minify
-func Minify(cOptions *C.MinifyOptions, cResult *C.MinifyResult) {
+//export MinifyBytes
+func MinifyBytes(cOptions *C.MinifyOptions, cResult *C.MinifyResult) {
 	opts, err := parseOptions(cOptions)
 	if err != nil {
-		setResult(cResult, err, "")
+		setResult(cResult, err, nil)
 		return
 	}
 
-	dataBytes := []byte(opts.Data)
+	dataBytes := opts.Data
 	if len(dataBytes) == 0 {
-		setResult(cResult, errors.New("data is required"), "")
+		setResult(cResult, errors.New("data is required"), nil)
 		return
 	}
 	mediatype, err := resolveType(opts.Type)
 	if err != nil {
-		setResult(cResult, err, "")
+		setResult(cResult, err, nil)
 		return
 	}
 	if mediatype == "" {
-		setResult(cResult, errors.New("type is required"), "")
+		setResult(cResult, errors.New("type is required"), nil)
 		return
 	}
 
 	m, err := newMinifier(opts)
 	if err != nil {
-		setResult(cResult, err, "")
+		setResult(cResult, err, nil)
 		return
 	}
 
 	outBuf := buffer.NewWriter(make([]byte, 0, len(dataBytes)))
 	if err := m.Minify(mediatype, outBuf, buffer.NewReader(dataBytes)); err != nil {
-		setResult(cResult, err, "")
+		setResult(cResult, err, nil)
 		return
 	}
 
-	setResult(cResult, nil, string(outBuf.Bytes()))
+	setResult(cResult, nil, outBuf.Bytes())
 }
 
 //export FreeCString
