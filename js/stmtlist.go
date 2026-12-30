@@ -4,10 +4,41 @@ import (
 	"github.com/tdewolff/parse/v2/js"
 )
 
+type varDeclarationFinder struct {
+	found bool
+}
+
+func (f *varDeclarationFinder) Enter(node js.INode) js.IVisitor {
+	if f.found {
+		return nil
+	}
+	switch node := node.(type) {
+	case *js.VarDecl:
+		f.found = node.TokenType == js.VarToken
+	case *js.FuncDecl, *js.ClassDecl:
+		// Declarations inside these scopes don't belong to the surrounding function.
+	case js.IStmt, *js.CaseClause:
+		return f
+	}
+	return nil
+}
+
+func (f *varDeclarationFinder) Exit(js.INode) {}
+
+func containsVarDeclaration(stmt js.IStmt) bool {
+	finder := varDeclarationFinder{}
+	js.Walk(&finder, stmt)
+	return finder.found
+}
+
 func optimizeStmt(i js.IStmt) js.IStmt {
 	// convert if/else into expression statement, and optimize blocks
 	if ifStmt, ok := i.(*js.IfStmt); ok {
 		if truthy, ok := isTruthy(ifStmt.Cond); ok && truthy {
+			// var bindings exist in the surrounding scope even in unreachable branches.
+			if containsVarDeclaration(ifStmt.Else) {
+				return i
+			}
 			if hasSideEffects(ifStmt.Cond) {
 				ifStmt.Else = nil
 				return i // TODO: remove if and return StmtList(Cond, Body)
@@ -15,6 +46,9 @@ func optimizeStmt(i js.IStmt) js.IStmt {
 			return optimizeStmt(ifStmt.Body)
 		} else if ok {
 			// falsy
+			if containsVarDeclaration(ifStmt.Body) {
+				return i
+			}
 			if isEmptyStmt(ifStmt.Else) {
 				if hasSideEffects(ifStmt.Cond) {
 					return &js.ExprStmt{Value: ifStmt.Cond}

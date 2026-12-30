@@ -455,6 +455,18 @@ func TestJS(t *testing.T) {
 		{`if(true){const b=c}`, `c`},
 		{`if(true){const b=c.d}`, `c.d`},
 
+		// Constant branches can still declare variables in the surrounding scope (#1069).
+		{`function f(){"use strict";if(0){var a=2}a=1;return a}`, `function f(){"use strict";if(0){var a=2}return a=1,a}`},
+		{`function f(){"use strict";var a;if(1)a=1;else{for(;;)break}return a}`, `function f(){"use strict";if(1)a=1;else{for(var a;;)break}return a}`},
+		{`function f(){if(1){}else{var {x:a,b}=fail()}return [a,b]}`, `function f(){if(1);else{var{x:a,b}=fail()}return[a,b]}`},
+		{`function f(){if(0)for(var x of missing()){}return x}`, `function f(){if(0)for(var x of missing());return x}`},
+		{`function f(){if(0)switch(1){case 1:var x=fail()}return x}`, `function f(){if(0)switch(1){case 1:var x=fail()}return x}`},
+		{`function f(x){if(x)if(0)var a=fail();return a}`, `function f(x){if(x&&0)var a=fail();return a}`},
+		{`if(0){var globalName=2}`, `if(0){var globalName=2}`},
+		{`if(0){let x=fail()}print()`, `print()`},
+		{`if(0){const f=()=>{var a=1;return a}}print()`, `print()`},
+		{`function f(){if(1){var a=2}return a}`, `function f(){var a=2;return a}`},
+
 		// arrow functions
 		{`() => {}`, `()=>{}`},
 		{`(a) => {a}`, `a=>{a}`},
