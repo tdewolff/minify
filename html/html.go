@@ -432,14 +432,28 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 						val = parse.ReplaceEntities(val, EntitiesMap, nil)
 					}
 					if escapeHTML {
-						if lt := bytes.IndexByte(val, '<'); lt != -1 && (parse.EqualFold(val[lt+1:lt+1+len(scriptBytes)], scriptBytes) || parse.EqualFold(val[lt+1:lt+1+len(iframeBytes)], iframeBytes)) {
-							val = append(val[:lt+4], val[lt+1:]...)
-							copy(val[lt:], ltEscapedBytes)
+						i := 0
+						for {
+							lt := bytes.IndexByte(val[i:], '<')
+							if lt == -1 {
+								break
+							} else if i+lt+1+len(scriptBytes) <= len(val) && parse.EqualFold(val[i+lt+1:i+lt+1+len(scriptBytes)], scriptBytes) || i+lt+1+len(iframeBytes) <= len(val) && parse.EqualFold(val[i+lt+1:i+lt+1+len(iframeBytes)], iframeBytes) {
+								val = append(val[:i+lt+4], val[i+lt+1:]...)
+								copy(val[i+lt:], ltEscapedBytes)
+							}
+							i += lt + 1
 						}
 					} else if inNoscript {
-						if lt := bytes.IndexByte(val, '<'); lt != -1 && parse.EqualFold(val[lt+1:lt+1+len(noscriptBytes)], noscriptBytes) {
-							val = append(val[:lt+4], val[lt+1:]...)
-							copy(val[lt:], ltEscapedBytes)
+						i := 0
+						for {
+							lt := bytes.IndexByte(val[i:], '<')
+							if lt == -1 {
+								break
+							} else if i+lt+1+len(noscriptBytes) <= len(val) && parse.EqualFold(val[i+lt+1:i+lt+1+len(noscriptBytes)], noscriptBytes) {
+								val = append(val[:i+lt+4], val[i+lt+1:]...)
+								copy(val[i+lt:], ltEscapedBytes)
+							}
+							i += lt + 1
 						}
 					}
 					if t.Traits != 0 {
