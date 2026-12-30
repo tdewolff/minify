@@ -136,7 +136,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 				}
 			}
 		case html.SVGToken:
-			if err := m.MinifyMimetype(svgMimeBytes, w, buffer.NewReader(t.Data), inlineParams); err != nil {
+			if err := m.MinifyMimetype(svgMimeBytes, w, buffer.NewReader(sliceCapN1(z, t.Offset, t.Data)), inlineParams); err != nil {
 				if err != minify.ErrNotExist {
 					return minify.UpdateErrorPosition(err, z, t.Offset)
 				}
@@ -144,7 +144,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 			}
 			omitSpace = false
 		case html.MathToken:
-			if err := m.MinifyMimetype(mathMimeBytes, w, buffer.NewReader(t.Data), nil); err != nil {
+			if err := m.MinifyMimetype(mathMimeBytes, w, buffer.NewReader(sliceCapN1(z, t.Offset, t.Data)), nil); err != nil {
 				if err != minify.ErrNotExist {
 					return minify.UpdateErrorPosition(err, z, t.Offset)
 				}
@@ -152,7 +152,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 			}
 			omitSpace = false
 		case html.XMLToken:
-			if err := m.MinifyMimetype(xmlMimeBytes, w, buffer.NewReader(t.Data), nil); err != nil {
+			if err := m.MinifyMimetype(xmlMimeBytes, w, buffer.NewReader(sliceCapN1(z, t.Offset, t.Data)), nil); err != nil {
 				if err != minify.ErrNotExist {
 					return minify.UpdateErrorPosition(err, z, t.Offset)
 				}
@@ -180,7 +180,7 @@ func (o *Minifier) Minify(m *minify.M, w io.Writer, r io.Reader, params map[stri
 						params = map[string]string{}
 					}
 					params["escape-html"] = "1"
-					if err := m.MinifyMimetype(mimetype, w, buffer.NewReader(t.Data), params); err != nil {
+					if err := m.MinifyMimetype(mimetype, w, buffer.NewReader(sliceCapN1(z, t.Offset, t.Data)), params); err != nil {
 						if err != minify.ErrNotExist {
 							return minify.UpdateErrorPosition(err, z, t.Offset)
 						}
@@ -598,4 +598,23 @@ func startsWithHeadElement(tb *TokenBuffer) bool {
 		}
 		return next.Hash == Meta || next.Hash == Noscript || next.Hash == Link || next.Hash == Script || next.Hash == Style || next.Hash == Template
 	}
+}
+
+// sliceCapN1 re-slices data against z with one spare byte of capacity
+// (cap = len+1) when a trailing byte exists. parse.Input.Shift zero-caps
+// tokens (buf[i:j:j]), which otherwise forces nested parse.NewInputBytes
+// calls to reallocate just to append their temporary NULL terminator.
+func sliceCapN1(z *parse.Input, offset int, data []byte) []byte {
+	if len(data) == 0 {
+		return data
+	}
+	full := z.Bytes()
+	if offset < 0 || offset >= len(full) || len(data) >= len(full)-offset {
+		return data
+	}
+	if &full[offset] != &data[0] {
+		return data
+	}
+	end := offset + len(data)
+	return full[offset : end : end+1]
 }
