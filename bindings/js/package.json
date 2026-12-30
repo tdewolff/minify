@@ -64,7 +64,7 @@
     "@types/node": "^26.6.6",
     "tsdown": "^0.23.4",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "koffi": "^3.3.5"
