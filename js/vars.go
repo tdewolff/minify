@@ -567,17 +567,51 @@ func (m *jsMinifier) hoistVars(body *js.BlockStmt) {
 	}
 }
 
-// moveDestructuringFront moves the first array/object binding to the front of the declaration list, but skips a binding whose initializer reads a variable declared by an earlier item (#939, #1067). It returns true if the first item is an array/object binding.
+// runsCode returns true if evaluating the declaration may run other code, such as calls or getters. Reading a variable is assumed not to.
+func runsCode(item js.BindingElement) bool {
+	expr := item.Default
+	if group, ok := expr.(*js.GroupExpr); ok {
+		expr = group.X
+	}
+	_, isVar := expr.(*js.Var)
+	return expr != nil && !isVar && hasSideEffects(expr) || hasBindingExpr(item.Binding)
+}
+
+// hasBindingExpr returns true if the binding has default values or computed property names.
+func hasBindingExpr(ibinding js.IBinding) bool {
+	switch binding := ibinding.(type) {
+	case *js.BindingArray:
+		for _, item := range binding.List {
+			if item.Default != nil || hasBindingExpr(item.Binding) {
+				return true
+			}
+		}
+		return hasBindingExpr(binding.Rest)
+	case *js.BindingObject:
+		for _, item := range binding.List {
+			if item.Key != nil && item.Key.IsComputed() || item.Value.Default != nil || hasBindingExpr(item.Value.Binding) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// moveDestructuringFront moves the first array/object binding to the front of the declaration list, but skips a binding whose initializer reads a variable declared by an earlier item (#939, #1067) or if the move could change the order in which code runs (#1108). It returns true if the first item is an array/object binding.
 func moveDestructuringFront(decl *js.VarDecl) bool {
 	var refs []*js.Var
 	var bindings []*js.Var
+	initialized := decl.TokenType != js.VarToken // let and const cannot be accessed before their declaration
+	ranCode := false
 	for i, item := range decl.List {
-		if _, ok := item.Binding.(*js.Var); !ok { //&& (item.Default == nil || !hasSideEffects(item.Default)) {
+		if _, ok := item.Binding.(*js.Var); !ok {
 			// is array or object assignment
 			if i == 0 {
 				return true
 			}
-			interferes := false
+			literal, ok := item.Default.(*js.LiteralExpr)
+			isConstant := ok && literal.TokenType != js.ThisToken
+			interferes := initialized && runsCode(item) || ranCode && !isConstant
 			if item.Default != nil {
 				refs = appendExprVars(refs[:0], item.Default)
 				for _, ref := range refs {
@@ -595,6 +629,8 @@ func moveDestructuringFront(decl *js.VarDecl) bool {
 			}
 		}
 		bindings = appendBindingVars(bindings, item.Binding)
+		initialized = initialized || item.Default != nil
+		ranCode = ranCode || runsCode(item)
 	}
 	return false
 }

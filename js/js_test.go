@@ -939,7 +939,9 @@ func TestJS(t *testing.T) {
 		//{`export function f(a){if(x)return void(a||b());return 1}`, `export function f(a){return x?a||b(),0[0]:1}`},      // #1057
 		//{`const g=a=>void(a||b())`, `const g=a=>{a||b()}`},                                                               // #1057
 		//{`function h(a){return void(a||(c=1))}`, `function h(a){a||(c=1)}`},                                              // #1057
-		//{`const defaults={size:10};const{size}=load()`, ``}, // 1108
+		{`const defaults={size:10};const{size}=load()`, `const defaults={size:10},{size}=load()`}, // #1108
+		{`var a=b();var{c}=this`, `var a=b(),{c}=this`},                                           // #1108
+		{`const a=5;const{b=a}=c`, `const a=5,{b=a}=c`},                                           // #1108
 	}
 
 	m := minify.New()
