@@ -25,7 +25,7 @@ jobs:
       with:
         fetch-depth: 0
     - name: Build wheels
-      uses: pypa/cibuildwheel@v4.3.5
+      uses: pypa/cibuildwheel@v4.4.0
       with:
         package-dir: bindings/py
       env:
@@ -66,7 +66,7 @@ jobs:
         set CGO_ENABLED=1
         make -C bindings/py compile
     - name: Build wheels
-      uses: pypa/cibuildwheel@v4.3.5
+      uses: pypa/cibuildwheel@v4.4.0
       with:
         package-dir: bindings/py
       env:
@@ -101,7 +101,7 @@ jobs:
         export MACOSX_DEPLOYMENT_TARGET=10.9
         make -C bindings/py compile
     - name: Build wheels
-      uses: pypa/cibuildwheel@v4.3.5
+      uses: pypa/cibuildwheel@v4.4.0
       with:
         package-dir: bindings/py
       env:
